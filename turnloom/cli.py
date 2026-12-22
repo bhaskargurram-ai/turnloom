@@ -369,6 +369,9 @@ def main(argv=None):
         query = args.search.casefold()
         rows = [row for row in roster.catalog(Path.cwd()) if query in json.dumps(row, ensure_ascii=False).casefold()
                 and (args.all or query or row["division"] in ("turnloom", "custom", "engineering", "testing", "security"))]
+        if args.search and not rows:
+            print(f'No persona matches "{args.search}". Run turnloom personas to list them.')
+            return 0
         for row in rows:
             print(f"{row['id']:<46} {row['division']:<18} {row['description'][:90]}")
         print(f"\n{len(rows)} persona{'' if len(rows) == 1 else 's'}. reviewer and architect are short names for the code reviewer and "
