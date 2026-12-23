@@ -345,10 +345,23 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("security-appsec-engineer", output)
         self.assertRegex(errors, r"\d+ personas")
+        self.assertIn("reviewer and architect", errors)
         code, _, errors = self.cli("run", "hello", "--workspace", str(self.workspace), "--read-only", "--persona", "nobody")
         self.assertEqual(code, 2)
         self.assertIn("Unknown persona", errors)
         self.assertEqual(Provider.requests, [])
+
+    def test_persona_search_without_a_match_says_so_plainly(self):
+        code, output, errors = self.cli("personas", "--search", "zzzzqq")
+        self.assertEqual(code, 0)
+        self.assertIn('No persona matches "zzzzqq".', output)
+        self.assertIn("turnloom personas", output)
+        self.assertNotIn("--all", output + errors)
+        self.assertNotIn("0 personas", output + errors)
+        code, output, errors = self.cli("personas", "--search", "zzzzqq", "--all")
+        self.assertEqual(code, 0)
+        self.assertIn('No persona matches "zzzzqq".', output)
+        self.assertNotIn("--all", output + errors)
 
     def test_budget_without_prices_says_how_to_supply_them(self):
         code, _, errors = self.cli("run", "hello", "--workspace", str(self.workspace), "--read-only", "--budget", "0.25")
