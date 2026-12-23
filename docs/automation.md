@@ -48,6 +48,17 @@ A person opens the pull request from that branch, which runs the full test matri
    The two rates are how a budget is turned into tokens. Change them when you change the model.
 
 4. Make sure the labels `agent: review` and `agent: attempt` exist.
+5. In a public repository, allow the review workflow's trigger. GitHub blocks `pull_request_target` in public repositories by default, and without an exception every review run ends in "startup failure" before any job starts. Under Settings, Actions, Policies, add a policy that targets the workflow path `.github/workflows/agent-review.yml` and has an event rule allowing `pull_request_target`. Keep the policy to that one file: the review never checks out the pull request's code, but other workflows might. From the command line:
+
+   ```sh
+   gh api -X POST -H "X-GitHub-Api-Version: 2026-03-10" repos/OWNER/REPO/actions/policies --input - <<'EOF'
+   {"name": "Allow agent review", "enforcement": "active",
+    "conditions": {"workflow_path": {"include": [".github/workflows/agent-review.yml"], "exclude": []}},
+    "rules": [{"type": "restrict_action_events", "parameters": {"allowed_events": ["pull_request_target"]}}]}
+   EOF
+   ```
+
+   A policy with no rule allows nothing, so check that the event rule is there.
 
 A free model works too, such as one of OpenRouter's `:free` models that lists tool support (`turnloom models openrouter --tier free` shows them). Set the two rates to a small nominal price such as `0.05` and `0.2`: at the default rates a free model that reads a lot stops at its budget before it answers. Run the triage workflow by hand on one issue first and read what it posts, because free models vary a great deal. This repository runs on one; its first triage took 19 model calls and 173,000 input tokens where `gpt-5.1` took 5 and 22,000.
 
