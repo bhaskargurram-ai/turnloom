@@ -148,26 +148,23 @@ class AgentThanksTests(unittest.TestCase):
         self.module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.module)
 
-    def test_the_contributor_is_thanked_by_name_and_offered_a_post_naming_their_pull_request(self):
-        text = self.module.thanks("sander550", "Fix persona search with no matches", 25, REPOSITORY)
+    def test_the_contributor_is_thanked_by_name_and_sent_to_the_share_page(self):
+        text = self.module.thanks("sander550", "Fix persona search with no matches", 25, "Example/project")
         self.assertTrue(text.startswith("<!-- turnloom-agent:thanks -->\n"))
         self.assertIn("Thank you, @sander550!", text)
-        self.assertIn("[example/project](https://github.com/example/project)", text)
-        self.assertIn("(https://www.linkedin.com/sharing/share-offsite/?url="
-                      "https%3A%2F%2Fgithub.com%2Fexample%2Fproject%2Fpull%2F25)", text)
-        post = re.search(r"```text\n(.*?)\n```", text, re.S).group(1)
-        self.assertIn('"Fix persona search with no matches"', post)
-        self.assertIn("https://github.com/example/project/pull/25", post)
+        self.assertIn("[Example/project](https://github.com/Example/project)", text)
+        self.assertIn("(https://example.github.io/project/share/?pr=25)", text)
 
-    def test_the_title_stays_inside_a_code_block_it_cannot_close(self):
-        title = "Fix it ``` [click](https://evil.example) @everyone <img src=x>\nmore"
-        text = self.module.thanks("someone", title, 7, REPOSITORY)
-        self.assertEqual(text.count("```"), 2)
-        block = re.search(r"```text\n(.*?)\n```", text, re.S)
-        outside = text[:block.start()] + text[block.end():]
+    def test_the_title_never_reaches_the_comment(self):
+        text = self.module.thanks("someone", "[click](https://evil.example) @everyone <img src=x>", 7, REPOSITORY)
         for found in ("evil.example", "@everyone", "<img", "click"):
-            self.assertNotIn(found, outside)
-            self.assertIn(found, block.group(1))
+            self.assertNotIn(found, text)
+
+    def test_the_share_page_writes_github_text_only_as_text(self):
+        page = (ROOT / "docs" / "share" / "index.html").read_text(encoding="utf-8")
+        self.assertNotRegex(page, r"innerHTML|outerHTML|insertAdjacentHTML|document\.write")
+        self.assertIn("navigator.share", page)
+        self.assertIn("https://www.linkedin.com/sharing/share-offsite/?url=", page)
 
     def test_a_login_that_is_not_one_is_refused(self):
         for login in ("", "a b", "x]](https://evil.example)", "dependabot[bot]"):

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Share your Turnloom contribution</title>
+<meta name="description" content="Share a merged Turnloom pull request on LinkedIn.">
+<link rel="icon" href="../agent-avatar.svg">
+<style>
+  :root { color-scheme: light dark; --ink: #1d2433; --muted: #5b6475; --line: #d8dde6; --card: #ffffff; --page: #f4f6f9; --accent: #0a66c2; --accent-ink: #ffffff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink: #e8ebf1; --muted: #a3abba; --line: #343b49; --card: #1b2029; --page: #12161d; --accent: #4c9be8; --accent-ink: #0b1220; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--page); }
+  main { max-width: 560px; margin: 0 auto; padding: 32px 20px 48px; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+  header img { width: 44px; height: 44px; border-radius: 10px; }
+  h1 { font-size: 1.35rem; margin: 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  p { margin: 0 0 14px; }
+  .muted { color: var(--muted); font-size: 0.92rem; }
+  textarea { width: 100%; min-height: 310px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 0.95rem; color: inherit; background: transparent; resize: vertical; }
+  .actions { display: grid; gap: 10px; margin-top: 16px; }
+  button, a.button { display: block; width: 100%; padding: 13px 16px; border-radius: 8px; border: 1px solid var(--line); font: inherit; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; color: var(--ink); background: transparent; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  #status { min-height: 1.5em; margin-top: 12px; font-size: 0.92rem; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="../agent-avatar.svg" alt="">
+    <h1>Share your Turnloom contribution</h1>
+  </header>
+  <div class="card">
+    <p id="intro">Loading your pull request...</p>
+    <div id="ready" hidden>
+      <p class="muted">Here is a post about your contribution. Change anything you like, then share it.</p>
+      <label for="post" class="muted" hidden>Your post</label>
+      <textarea id="post"></textarea>
+      <div class="actions">
+        <button id="share" class="primary" type="button">Share on LinkedIn</button>
+        <button id="copy" type="button">Copy the text</button>
+        <a class="button" href="https://github.com/bhaskargurram-ai/turnloom">Star Turnloom on GitHub</a>
+      </div>
+      <p id="status" role="status"></p>
+    </div>
+  </div>
+</main>
+<script>
+(function () {
+  "use strict";
+  var REPOSITORY = "bhaskargurram-ai/turnloom";
+  var HOME = "https://github.com/" + REPOSITORY;
+  var intro = document.getElementById("intro");
+  var ready = document.getElementById("ready");
+  var post = document.getElementById("post");
+  var status = document.getElementById("status");
+  var number = parseInt(new URLSearchParams(location.search).get("pr") || "", 10);
+  var pull = HOME + "/pull/" + number;
+  // A phone's share sheet passes the text into the LinkedIn app. A computer's usually has no LinkedIn, so it
+  // copies the text and opens LinkedIn's own share page instead.
+  var phone = window.matchMedia("(pointer: coarse)").matches && typeof navigator.share === "function";
+
+  function say(text) { status.textContent = text; }
+
+  function text(title) {
+    title = title.split(/\s+/).join(" ").trim();
+    if (title.length > 100) { title = title.slice(0, 100).replace(/\s+\S*$/, "") + "..."; }
+    return "My contribution to Turnloom was merged: \"" + title + "\"\n\n" +
+      "Turnloom is an open-source coding agent that keeps long sessions small and recoverable: " +
+      "it folds large tool results away and brings them back when the model asks.\n\n" +
+      "The pull request: " + pull + "\n" +
+      "Have a look and give it a star: " + HOME + "\n\n" +
+      "#opensource #python #AIagents #developertools";
+  }
+
+  function copy() {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(post.value).then(function () { return true; }, function () { return false; });
+    }
+    post.select();
+    var done = false;
+    try { done = document.execCommand("copy"); } catch (error) { done = false; }
+    return Promise.resolve(done);
+  }
+
+  document.getElementById("copy").addEventListener("click", function () {
+    copy().then(function (done) {
+      say(done ? "Copied. Paste it into a new LinkedIn post." : "Select the text above and copy it.");
+    });
+  });
+
+  document.getElementById("share").addEventListener("click", function () {
+    if (phone) {
+      navigator.share({ text: post.value }).then(function () {
+        say("Thank you for sharing!");
+      }, function (error) {
+        if (error && error.name === "AbortError") { return; }
+        copy().then(function (done) {
+          say(done ? "Your phone could not share it, so the text is copied. Open LinkedIn and paste it into a new post."
+                   : "Your phone could not share it. Copy the text above and paste it into a new LinkedIn post.");
+        });
+      });
+      say("Pick LinkedIn in the list that opens.");
+      return;
+    }
+    var linkedin = window.open("https://www.linkedin.com/sharing/share-offsite/?url=" + encodeURIComponent(pull), "_blank");
+    copy().then(function (done) {
+      say(done ? "The text is copied. Paste it into the LinkedIn post that just opened."
+               : "Copy the text above and paste it into the LinkedIn post that just opened.");
+    });
+    if (!linkedin) { say("Your browser blocked the LinkedIn window. Allow pop-ups for this page, or copy the text and post it on LinkedIn yourself."); }
+  });
+
+  if (!(number > 0)) {
+    intro.textContent = "This link is missing its pull request number. Use the link from the comment on your pull request.";
+    return;
+  }
+  fetch("https://api.github.com/repos/" + REPOSITORY + "/pulls/" + number, { headers: { Accept: "application/vnd.github+json" } })
+    .then(function (response) {
+      if (!response.ok) { throw new Error(response.status === 404 ? "missing" : "unavailable"); }
+      return response.json();
+    })
+    .then(function (data) {
+      if (!data.merged_at) {
+        intro.textContent = "Pull request #" + number + " is not merged yet. Come back once it is.";
+        return;
+      }
+      intro.textContent = "Thank you, " + data.user.login + "! Pull request #" + number + " is merged.";
+      post.value = text(data.title || "");
+      ready.hidden = false;
+    })
+    .catch(function (error) {
+      intro.textContent = error.message === "missing"
+        ? "There is no pull request #" + number + " in Turnloom."
+        : "GitHub could not be reached just now. Reload the page in a minute.";
+    });
+})();
+</script>
+</body>
+</html>

@@ -1,39 +1,29 @@
 """Write the thank-you comment for a merged pull request.
 
 No model is involved: the text is fixed and only the contributor's login, the pull request and the repository
-change. The title is the contributor's own text, so it appears only inside a code block, where nothing in it
-can link, mention or render, and with its backticks replaced so it cannot close that block.
+change. The LinkedIn post itself is written by the share page in docs/share/, which reads the pull request from
+GitHub, so the contributor's title never reaches this comment.
 """
 
 import argparse
 import re
 import sys
 from pathlib import Path
-from urllib.parse import quote
 
 MARKER = "<!-- turnloom-agent:thanks -->"
 LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")
 
 
-def post(title, number, repository):
-    """The LinkedIn post offered to the contributor, ready to edit."""
-    title = " ".join(title.split()).replace("`", "'")
-    if len(title) > 100:
-        title = title[:100].rsplit(" ", 1)[0] + "..."
-    return (f"My contribution to Turnloom was merged: \"{title}\"\n\n"
-            "Turnloom is an open-source coding agent that keeps long sessions small and recoverable: "
-            "it folds large tool results away and brings them back when the model asks.\n\n"
-            f"The pull request: https://github.com/{repository}/pull/{number}\n"
-            f"Have a look and give it a star: https://github.com/{repository}\n\n"
-            "#opensource #python #AIagents #developertools")
+def share_page(repository, number):
+    """The page that opens the phone's share sheet, or LinkedIn's share page on a computer, with the post filled in."""
+    owner, name = repository.split("/", 1)
+    return f"https://{owner.lower()}.github.io/{name}/share/?pr={number}"
 
 
 def thanks(author, title, number, repository):
     """The comment: thanks by name, what happens next, and two ways to help that take a minute."""
     if not LOGIN.fullmatch(author):
         raise ValueError(f"not a GitHub login: {author!r}")
-    pull = f"https://github.com/{repository}/pull/{number}"
-    share = "https://www.linkedin.com/sharing/share-offsite/?url=" + quote(pull, safe="")
     home = f"https://github.com/{repository}"
     return "\n\n".join([
         MARKER,
@@ -41,10 +31,9 @@ def thanks(author, title, number, repository):
         "Every fix like this one makes the agent better for everyone who uses it.",
         "If you'd like to help the project a little more, two things make a real difference to a small open-source project:",
         f"- **Star the repository** at [{repository}]({home}), so more people find it.\n"
-        f"- **Share your contribution on LinkedIn.** [This link]({share}) opens a LinkedIn post with your pull request "
-        "attached. LinkedIn does not let a link fill in the text, so here is a post you can copy, and change however "
-        "you like:",
-        "```text\n" + post(title, number, repository) + "\n```",
+        f"- **Share your contribution on LinkedIn.** [This page]({share_page(repository, number)}) has a post about "
+        "your pull request ready to go. On a phone it opens your share menu: pick LinkedIn and the post is filled in. On a computer "
+        "it copies the post and opens LinkedIn for you to paste it.",
         f"And if you want another thing to work on, the [good first issues]({home}/labels/good%20first%20issue) "
         "are a good place to look. We'd be glad to see you again.",
         "---",
