@@ -49,13 +49,13 @@ A person opens the pull request from that branch, which runs the full test matri
    The two rates are how a budget is turned into tokens. Change them when you change the model.
 
 4. Make sure the labels `agent: review` and `agent: attempt` exist.
-5. In a public repository, allow the trigger of the review and thank-you workflows. GitHub blocks `pull_request_target` in public repositories by default, and without an exception every review run ends in "startup failure" before any job starts. Under Settings, Actions, Policies, add a policy that targets the workflow paths `.github/workflows/agent-review.yml` and `.github/workflows/agent-thanks.yml` and has an event rule allowing `pull_request_target`. Keep the policy to those two files: neither checks out the pull request's code, but other workflows might. From the command line:
+5. In a public repository, allow the trigger of the review and thank-you workflows. GitHub blocks `pull_request_target` in public repositories by default, and without an exception every review run ends in "startup failure" before any job starts. Under Settings, Actions, Policies, add a policy that targets the workflow paths `.github/workflows/agent-review.yml` and `.github/workflows/agent-thanks.yml` and has an event rule allowing `pull_request_target` and `workflow_dispatch` (the second lets a maintainer thank an older pull request by hand). Keep the policy to those two files: neither checks out the pull request's code, but other workflows might. From the command line:
 
    ```sh
    gh api -X POST -H "X-GitHub-Api-Version: 2026-03-10" repos/OWNER/REPO/actions/policies --input - <<'EOF'
    {"name": "Allow agent review", "enforcement": "active",
     "conditions": {"workflow_path": {"include": [".github/workflows/agent-review.yml", ".github/workflows/agent-thanks.yml"], "exclude": []}},
-    "rules": [{"type": "restrict_action_events", "parameters": {"allowed_events": ["pull_request_target"]}}]}
+    "rules": [{"type": "restrict_action_events", "parameters": {"allowed_events": ["pull_request_target", "workflow_dispatch"]}}]}
    EOF
    ```
 
