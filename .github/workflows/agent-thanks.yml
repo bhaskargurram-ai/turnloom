@@ -44,7 +44,7 @@ jobs:
           private-key: ${{ secrets.TURNLOOM_APP_PRIVATE_KEY }}
           permission-issues: write
           permission-pull-requests: write
-      - name: Thank the contributor, once
+      - name: Thank the contributor in one comment, replaced if it is already there
         env:
           GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
         run: |
@@ -62,7 +62,7 @@ jobs:
           sent=$(gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" --paginate \
             --jq '.[] | select(.user.type == "Bot" and (.body | startswith("<!-- turnloom-agent:thanks -->"))) | .id' | tail -n 1)
           if [ -n "$sent" ]; then
-            echo "::notice::This pull request has already been thanked."
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$sent" -F "body=@$RUNNER_TEMP/thanks.md" --silent
           else
             gh pr comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/thanks.md"
           fi

@@ -6,7 +6,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "agent_reply.py"
@@ -154,19 +153,21 @@ class AgentThanksTests(unittest.TestCase):
         self.assertTrue(text.startswith("<!-- turnloom-agent:thanks -->\n"))
         self.assertIn("Thank you, @sander550!", text)
         self.assertIn("[example/project](https://github.com/example/project)", text)
-        share = re.search(r"\[This link\]\((https://www\.linkedin\.com/feed/\?shareActive=true&text=[^)\s]+)\)", text)
-        self.assertIsNotNone(share)
-        post = unquote(share.group(1).split("&text=", 1)[1])
+        self.assertIn("(https://www.linkedin.com/sharing/share-offsite/?url="
+                      "https%3A%2F%2Fgithub.com%2Fexample%2Fproject%2Fpull%2F25)", text)
+        post = re.search(r"```text\n(.*?)\n```", text, re.S).group(1)
         self.assertIn('"Fix persona search with no matches"', post)
         self.assertIn("https://github.com/example/project/pull/25", post)
 
-    def test_the_title_reaches_only_the_encoded_link(self):
-        title = "Fix it) [click](https://evil.example) @everyone <img src=x>\nmore"
+    def test_the_title_stays_inside_a_code_block_it_cannot_close(self):
+        title = "Fix it ``` [click](https://evil.example) @everyone <img src=x>\nmore"
         text = self.module.thanks("someone", title, 7, REPOSITORY)
-        outside = re.sub(r"&text=[A-Za-z0-9%._~-]+\)", ")", text)
+        self.assertEqual(text.count("```"), 2)
+        block = re.search(r"```text\n(.*?)\n```", text, re.S)
+        outside = text[:block.start()] + text[block.end():]
         for found in ("evil.example", "@everyone", "<img", "click"):
             self.assertNotIn(found, outside)
-        self.assertIn(" ".join(title.split()), unquote(text))
+            self.assertIn(found, block.group(1))
 
     def test_a_login_that_is_not_one_is_refused(self):
         for login in ("", "a b", "x]](https://evil.example)", "dependabot[bot]"):
