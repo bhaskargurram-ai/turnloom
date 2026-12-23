@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "agent_reply.py"
@@ -142,12 +143,43 @@ class AgentReplyTests(unittest.TestCase):
             self.assertFalse((folder / "comment.md").exists())
 
 
+class AgentThanksTests(unittest.TestCase):
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location("agent_thanks", ROOT / "scripts" / "agent_thanks.py")
+        self.module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.module)
+
+    def test_the_contributor_is_thanked_by_name_and_offered_a_post_naming_their_pull_request(self):
+        text = self.module.thanks("sander550", "Fix persona search with no matches", 25, REPOSITORY)
+        self.assertTrue(text.startswith("<!-- turnloom-agent:thanks -->\n"))
+        self.assertIn("Thank you, @sander550!", text)
+        self.assertIn("[example/project](https://github.com/example/project)", text)
+        share = re.search(r"\[This link\]\((https://www\.linkedin\.com/feed/\?shareActive=true&text=[^)\s]+)\)", text)
+        self.assertIsNotNone(share)
+        post = unquote(share.group(1).split("&text=", 1)[1])
+        self.assertIn('"Fix persona search with no matches"', post)
+        self.assertIn("https://github.com/example/project/pull/25", post)
+
+    def test_the_title_reaches_only_the_encoded_link(self):
+        title = "Fix it) [click](https://evil.example) @everyone <img src=x>\nmore"
+        text = self.module.thanks("someone", title, 7, REPOSITORY)
+        outside = re.sub(r"&text=[A-Za-z0-9%._~-]+\)", ")", text)
+        for found in ("evil.example", "@everyone", "<img", "click"):
+            self.assertNotIn(found, outside)
+        self.assertIn(" ".join(title.split()), unquote(text))
+
+    def test_a_login_that_is_not_one_is_refused(self):
+        for login in ("", "a b", "x]](https://evil.example)", "dependabot[bot]"):
+            with self.assertRaises(ValueError):
+                self.module.thanks(login, "Title", 1, REPOSITORY)
+
+
 class AgentWorkflowTests(unittest.TestCase):
     """The agent workflows run on text from strangers. These checks hold the rules that keep that safe."""
 
     def setUp(self):
         self.texts = {path.name: path.read_text(encoding="utf-8") for path in sorted(WORKFLOWS.glob("agent-*.yml"))}
-        self.assertEqual(sorted(self.texts), ["agent-attempt.yml", "agent-check.yml", "agent-review.yml", "agent-triage.yml"])
+        self.assertEqual(sorted(self.texts), ["agent-attempt.yml", "agent-check.yml", "agent-review.yml", "agent-thanks.yml", "agent-triage.yml"])
 
     def jobs(self, text):
         """Split a workflow into its jobs by the two-space indentation the files use."""
@@ -218,6 +250,11 @@ class AgentWorkflowTests(unittest.TestCase):
         self.assertIn("github.event.label.name == 'agent: review'", self.texts["agent-review.yml"])
         self.assertIn("github.event.label.name == 'agent: attempt'", self.texts["agent-attempt.yml"])
         self.assertIn("mode: auto-edit", self.texts["agent-attempt.yml"])
+        thanks = self.texts["agent-thanks.yml"]
+        self.assertIn("github.event.pull_request.merged == true", thanks)
+        self.assertIn("author_association != 'OWNER'", thanks)
+        self.assertIn("user.type != 'Bot'", thanks)
+        self.assertNotIn("TURNLOOM_API_KEY", thanks)
         for name in ("agent-review.yml", "agent-triage.yml"):
             self.assertIn("mode: read-only", self.texts[name])
             self.assertNotIn("contents: write", self.texts[name])

@@ -2,7 +2,7 @@
 
 Turnloom works on its own repository. Three workflows run it on pull requests and issues, using the [action at the repository root](recipes.md#run-a-task-in-github-actions). This page says what each one does, how to turn them on, what they cost, and how they are kept from doing harm. It ends with how to use them in your own repository.
 
-All three are off until the repository has a `TURNLOOM_API_KEY` secret. Without it each run ends with a notice and does nothing.
+All three are off until the repository has a `TURNLOOM_API_KEY` secret. Without it each run ends with a notice and does nothing. A fourth workflow, which thanks people whose pull requests are merged, calls no model and needs no key.
 
 ## What runs
 
@@ -11,6 +11,7 @@ All three are off until the repository has a `TURNLOOM_API_KEY` secret. Without 
 | [Agent review](../.github/workflows/agent-review.yml) | Someone with write access opens or updates a pull request, or a maintainer adds the label `agent: review` to anyone's pull request | Read the base branch and the pull request's diff. No edits, no commands. | One comment on the pull request, replaced on each run |
 | [Agent triage](../.github/workflows/agent-triage.yml) | Anyone but the owner opens an issue, or a maintainer runs it by hand for an issue number | Read the repository, the issue and the titles of the open issues. No edits, no commands. | Labels from a fixed list, and one comment naming the code involved |
 | [Agent attempt](../.github/workflows/agent-attempt.yml) | A maintainer adds the label `agent: attempt` to an issue | Read and edit a copy of the repository. No commands. | A branch named `agent/issue-N-run-M` and a comment saying whether the linter and the tests pass on it |
+| [Agent thanks](../.github/workflows/agent-thanks.yml) | Anyone but the owner has a pull request merged | Nothing: no model is called and no code is read | One comment thanking the contributor, with a link to star the repository and a link that opens a LinkedIn post written for them about their pull request |
 
 A comment from an agent ends with a line saying that Turnloom wrote it, from what, in which run, and with how many model calls and tokens. It is a suggestion. Nothing an agent writes merges, closes or approves anything.
 
@@ -48,12 +49,12 @@ A person opens the pull request from that branch, which runs the full test matri
    The two rates are how a budget is turned into tokens. Change them when you change the model.
 
 4. Make sure the labels `agent: review` and `agent: attempt` exist.
-5. In a public repository, allow the review workflow's trigger. GitHub blocks `pull_request_target` in public repositories by default, and without an exception every review run ends in "startup failure" before any job starts. Under Settings, Actions, Policies, add a policy that targets the workflow path `.github/workflows/agent-review.yml` and has an event rule allowing `pull_request_target`. Keep the policy to that one file: the review never checks out the pull request's code, but other workflows might. From the command line:
+5. In a public repository, allow the trigger of the review and thank-you workflows. GitHub blocks `pull_request_target` in public repositories by default, and without an exception every review run ends in "startup failure" before any job starts. Under Settings, Actions, Policies, add a policy that targets the workflow paths `.github/workflows/agent-review.yml` and `.github/workflows/agent-thanks.yml` and has an event rule allowing `pull_request_target`. Keep the policy to those two files: neither checks out the pull request's code, but other workflows might. From the command line:
 
    ```sh
    gh api -X POST -H "X-GitHub-Api-Version: 2026-03-10" repos/OWNER/REPO/actions/policies --input - <<'EOF'
    {"name": "Allow agent review", "enforcement": "active",
-    "conditions": {"workflow_path": {"include": [".github/workflows/agent-review.yml"], "exclude": []}},
+    "conditions": {"workflow_path": {"include": [".github/workflows/agent-review.yml", ".github/workflows/agent-thanks.yml"], "exclude": []}},
     "rules": [{"type": "restrict_action_events", "parameters": {"allowed_events": ["pull_request_target"]}}]}
    EOF
    ```
